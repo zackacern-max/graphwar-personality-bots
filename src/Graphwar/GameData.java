@@ -316,7 +316,13 @@ public class GameData implements Runnable
 			} 
 			catch (MalformedFunction e)
 			{
-				//Function is wrong... dont send it
+				// Function is wrong... don't send it. This used to fail totally
+				// silently - if a bot's simplified/re-stringified best function
+				// couldn't be re-parsed, the shot just vanished with zero trace
+				// and the turn would sit there until the timeout. Log it so it's
+				// visible instead of looking like the game just "did nothing".
+				System.err.println("sendFunction: dropped malformed function for "
+					+currentPlayer.getName()+": \""+function+"\" ("+e.getMessage()+")");
 				return;
 			}			
 			
@@ -329,6 +335,15 @@ public class GameData implements Runnable
 			{
 				e.printStackTrace();
 			}
+		}
+		else if(currentPlayer.isLocalPlayer() && drawingFunction == true)
+		{
+			// This is the other silent-drop path: if drawingFunction was already
+			// true when the shot tried to go out (e.g. a stale/late bot thread
+			// finishing after the timeout already forced a new turn), the shot
+			// is dropped here with no trace at all. Log it for visibility.
+			System.err.println("sendFunction: dropped function for "+currentPlayer.getName()
+				+" because drawingFunction was already true (late/stale shot): \""+function+"\"");
 		}
 	}
 	

@@ -220,9 +220,12 @@ public class ComputerPlayer extends Player implements Runnable
 			String preview = candidate.function.simplifyFunction().getStringFunction();
 			graphwar.getGameData().sendFunctionPreview(preview);
 		}
-		catch(Exception e)
+		catch(Throwable e)
 		{
 			// Best effort only - never let a cosmetic preview break the AI loop
+			// (catches Throwable, not just Exception: a pathological evolved
+			// function can StackOverflow the simplifier, and that must not
+			// kill this thread and softlock the bot's turn forever)
 		}
 	}
 		
@@ -415,6 +418,29 @@ public class ComputerPlayer extends Player implements Runnable
     
 	public void run() 
 	{		
+		try
+		{
+			runInternal();
+		}
+		catch(Throwable t)
+		{
+			// A turn must NEVER die silently: without this, any hiccup here
+			// leaves processingFunction stuck true forever, and thinkFunction()
+			// then refuses to ever start a new thread for this bot again -
+			// it would visually "talk" on later turns (if it gets that far)
+			// but never fire again, or just sit there doing nothing at all.
+			System.err.println(getName()+" (bot) turn crashed - printing stack trace" +
+				" and skipping this shot so the game can keep going:");
+			t.printStackTrace();
+		}
+		finally
+		{
+			processingFunction = false;
+		}
+	}
+	
+	private void runInternal()
+	{
 		int gameMode = graphwar.getGameData().getGameMode();
 		
 		EvolvableFunction[] functions = this.functions[this.getCurrentTurnSoldierIndex()];
